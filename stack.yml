@@ -1,0 +1,43 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks: [rede]
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+    networks: [rede]
+
+  worker:
+    image: fila-app:1
+    command: ["python", "worker.py"]
+    environment:
+      RABBIT_HOST: rabbitmq
+      REDIS_HOST: redis
+      WORKER_ID: "{{.Task.Slot}}"
+    deploy:
+      replicas: 3
+      restart_policy:
+        condition: any
+        delay: 2s
+    networks: [rede]
+
+  dispatcher:
+    image: fila-app:1
+    command: ["python", "dispatcher.py", "200"]
+    environment:
+      RABBIT_HOST: rabbitmq
+      REDIS_HOST: redis
+      WORKERS: "1,2,3"
+    deploy:
+      replicas: 0
+      restart_policy:
+        condition: none
+    networks: [rede]
+
+networks:
+  rede:
